@@ -19,6 +19,7 @@ import QtQuick 2.12
 import Eos.Window 0.1
 import LunaNext.Common 0.1
 import LuneOS.Components 1.0
+import LuneOS.Service 1.0
 import LuneOS.System 1.0
 
 /*
@@ -60,6 +61,14 @@ WebOSWindow {
         }
     }
 
+    // Tapping the row opens the job's own app, when its state file names one
+    // (launchId/launchParams); the dashboard content has no luna-service, so
+    // the launch is made here. Jobs that set no launchId get no tap.
+    LunaService {
+        id: service
+        name: "org.webosports.app.progress"
+    }
+
     WebOSWindow {
         id: dash
 
@@ -85,6 +94,12 @@ WebOSWindow {
             stateFile: appWindow.stateFile
             defaultIcon: Qt.resolvedUrl("../icon.png")
             onFinished: Qt.quit()
+            onTapped: {
+                if (launchId !== "")
+                    service.call("luna://com.webos.applicationManager/launch",
+                                 JSON.stringify({ "id": launchId, "params": launchParams }),
+                                 undefined, undefined);
+            }
         }
     }
 }

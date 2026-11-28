@@ -8,5 +8,8 @@
     "visible": false,
     "noWindow": true,
     "icon": "icon.png",
-    "uiRevision": "2"
+    "uiRevision": "2",
+    "requiredPermissions": [
+        "application.launcher"
+    ]
 }
