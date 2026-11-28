@@ -76,16 +76,25 @@ WebOSWindow {
         height: Units.gu(7)
         windowType: "_WEBOS_WINDOW_TYPE_FLOATING"
         color: "transparent"
-        // Stay unmapped until the dashboard properties are set: the shell reads
-        // them when the surface first shows and only then docks it at the right
-        // height; map it before they are set and it is taken for a full card.
+        // Stay unmapped until the dashboard properties - and the job's icon -
+        // are known. The shell reads LuneOS_icon (the notification-bar icon)
+        // only when the surface first shows: map before the first state is read
+        // and the bar gets our generic icon instead of the job's; map before
+        // the dashboard properties are set and it is taken for a full card. So
+        // show() runs once, from the first state the content reads.
         visible: false
+        property bool _shown: false
 
-        Component.onCompleted: {
+        function show(iconUrl) {
+            if (_shown)
+                return;
+            _shown = true;
             dash.setWindowProperty("LuneOS_window", "dashboard");
             dash.setWindowProperty("LuneOS_metrics", "units");
             dash.setWindowProperty("LuneOS_dashheight", "7");
-            dash.setWindowProperty("LuneOS_icon", Qt.resolvedUrl("../icon.png").toString());
+            dash.setWindowProperty("LuneOS_icon",
+                iconUrl && iconUrl !== "" ? iconUrl
+                                          : Qt.resolvedUrl("../icon.png").toString());
             dash.visible = true;
         }
 
@@ -93,6 +102,9 @@ WebOSWindow {
             anchors.fill: parent
             stateFile: appWindow.stateFile
             defaultIcon: Qt.resolvedUrl("../icon.png")
+            // The first state read sets jobIcon (the job's icon, or defaultIcon)
+            // - that is when the window maps, so the shell takes the job's icon.
+            onJobIconChanged: dash.show(String(jobIcon))
             onFinished: Qt.quit()
             onTapped: {
                 if (launchId !== "")
