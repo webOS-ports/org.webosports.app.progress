@@ -1,0 +1,12 @@
+{
+    "id": "org.webosports.app.progress",
+    "title": "Progress",
+    "version": "1.0.0",
+    "vendor": "WebOS Ports",
+    "type": "qml",
+    "main": "qml/main.qml",
+    "visible": false,
+    "noWindow": true,
+    "icon": "icon.png",
+    "uiRevision": "2"
+}
