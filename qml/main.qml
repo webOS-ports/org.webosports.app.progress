@@ -38,11 +38,15 @@ import LuneOS.System 1.0
  * - it exists only to hold the app - and the dashboard is a SECONDARY floating
  * window, which the shell docks into the notification list at LuneOS_dashheight.
  * This is the sound recorder's pattern (RecordingDashboard), without a card.
+ *
+ * There is one of this app however many jobs run: SAM hands a further launch
+ * to the running app as a relaunch, and each state file gets a window, and so
+ * an entry, of its own. That takes the app being registered on the bus
+ * (sysbus/): SAM closes and restarts an app that is not, and the entry of the
+ * job before went with it.
  */
 WebOSWindow {
     id: appWindow
-
-    property string stateFile: ""
 
     // Never mapped: no surface, so the card shell has no card to show.
     width: 1
@@ -50,14 +54,41 @@ WebOSWindow {
     visible: false
     windowType: "_WEBOS_WINDOW_TYPE_CARD"
     color: "transparent"
+    // qml-runner shows the primary window on every relaunch.
+    onVisibleChanged: if (visible) hide()
+
+    // The state files being shown, one entry in the notification list each.
+    ListModel { id: jobs }
+
+    function indexOfJob(stateFile) {
+        for (var i = 0; i < jobs.count; ++i) {
+            if (jobs.get(i).stateFile === stateFile)
+                return i;
+        }
+        return -1;
+    }
+
+    function addJob(stateFile) {
+        if (indexOfJob(stateFile) < 0)
+            jobs.append({ "stateFile": stateFile });
+    }
+
+    // The last one takes the app with it.
+    function removeJob(stateFile) {
+        var i = indexOfJob(stateFile);
+        if (i >= 0)
+            jobs.remove(i);
+        if (jobs.count === 0)
+            Qt.quit();
+    }
 
     // The state file to watch is handed over as a launch parameter, so one
-    // installed app serves every job (Widevine now, others later).
+    // installed app serves every job.
     LaunchParams {
         window: appWindow
         onLaunched: function(params) {
             if (params && params.state)
-                appWindow.stateFile = params.state;
+                appWindow.addJob(String(params.state));
         }
     }
 
@@ -69,48 +100,63 @@ WebOSWindow {
         name: "org.webosports.app.progress"
     }
 
-    WebOSWindow {
-        id: dash
+    Instantiator {
+        model: jobs
 
-        width: Settings.displayWidth
-        height: Units.gu(7)
-        windowType: "_WEBOS_WINDOW_TYPE_FLOATING"
-        color: "transparent"
-        // Stay unmapped until the dashboard properties - and the job's icon -
-        // are known. The shell reads LuneOS_icon (the notification-bar icon)
-        // only when the surface first shows: map before the first state is read
-        // and the bar gets our generic icon instead of the job's; map before
-        // the dashboard properties are set and it is taken for a full card. So
-        // show() runs once, from the first state the content reads.
-        visible: false
-        property bool _shown: false
+        delegate: WebOSWindow {
+            id: dash
 
-        function show(iconUrl) {
-            if (_shown)
-                return;
-            _shown = true;
-            dash.setWindowProperty("LuneOS_window", "dashboard");
-            dash.setWindowProperty("LuneOS_metrics", "units");
-            dash.setWindowProperty("LuneOS_dashheight", "7");
-            dash.setWindowProperty("LuneOS_icon",
-                iconUrl && iconUrl !== "" ? iconUrl
-                                          : Qt.resolvedUrl("../icon.png").toString());
-            dash.visible = true;
-        }
+            required property string stateFile
 
-        ProgressDashboard {
-            anchors.fill: parent
-            stateFile: appWindow.stateFile
-            defaultIcon: Qt.resolvedUrl("../icon.png")
-            // The first state read sets jobIcon (the job's icon, or defaultIcon)
-            // - that is when the window maps, so the shell takes the job's icon.
-            onJobIconChanged: dash.show(String(jobIcon))
-            onFinished: Qt.quit()
-            onTapped: {
-                if (launchId !== "")
-                    service.call("luna://com.webos.applicationManager/launch",
-                                 JSON.stringify({ "id": launchId, "params": launchParams }),
-                                 undefined, undefined);
+            width: Settings.displayWidth
+            height: Units.gu(7)
+            windowType: "_WEBOS_WINDOW_TYPE_FLOATING"
+            color: "transparent"
+            // Stay unmapped until the dashboard properties - and the job's icon -
+            // are known. The shell reads LuneOS_icon (the notification-bar icon)
+            // only when the surface first shows: map before the first state is read
+            // and the bar gets our generic icon instead of the job's; map before
+            // the dashboard properties are set and it is taken for a full card. So
+            // show() runs once, from the first state the content reads.
+            visible: false
+            property bool _shown: false
+
+            function showWithIcon(iconUrl) {
+                if (_shown)
+                    return;
+                _shown = true;
+                dash.setWindowProperty("LuneOS_window", "dashboard");
+                dash.setWindowProperty("LuneOS_metrics", "units");
+                dash.setWindowProperty("LuneOS_dashheight", "7");
+                dash.setWindowProperty("LuneOS_icon",
+                    iconUrl && iconUrl !== "" ? iconUrl
+                                              : Qt.resolvedUrl("../icon.png").toString());
+                dash.visible = true;
+            }
+
+            // Not from inside this window's own signal: it goes with its row.
+            function leave() {
+                var file = stateFile;
+                Qt.callLater(function() { appWindow.removeJob(file); });
+            }
+
+            // Swiped away: the job goes on, unseen.
+            onVisibleChanged: if (_shown && !visible) leave()
+
+            ProgressDashboard {
+                anchors.fill: parent
+                stateFile: dash.stateFile
+                defaultIcon: Qt.resolvedUrl("../icon.png")
+                // The first state read sets jobIcon (the job's icon, or defaultIcon)
+                // - that is when the window maps, so the shell takes the job's icon.
+                onJobIconChanged: dash.showWithIcon(String(jobIcon))
+                onFinished: dash.leave()
+                onTapped: {
+                    if (launchId !== "")
+                        service.call("luna://com.webos.applicationManager/launch",
+                                     JSON.stringify({ "id": launchId, "params": launchParams }),
+                                     undefined, undefined);
+                }
             }
         }
     }
