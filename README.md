@@ -47,6 +47,9 @@ The job rewrites the file **whole** on every update (write a temp file and
 | `launchParams` | optional params object for that launch                       |
 | `pid`          | the job's pid; the dashboard closes itself if that process is gone |
 
+Several jobs can run at once: each state file gets an entry of its own, and the
+app ends with the last of them.
+
 How it is built
 ---------------
 

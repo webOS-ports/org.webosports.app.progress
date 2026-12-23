@@ -1,0 +1,4 @@
+{
+    "org.webosports.app.progress": [ "application.operation", "application.launcher" ],
+    "org.webosports.app.progress-*": [ "application.operation", "application.launcher" ]
+}

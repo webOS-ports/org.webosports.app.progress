@@ -1,0 +1,15 @@
+{
+    "appId": "org.webosports.app.progress",
+    "type": "regular",
+    "allowedNames": ["org.webosports.app.progress", "org.webosports.app.progress-*", ""],
+    "permissions": [
+        {
+            "service": "org.webosports.app.progress",
+            "outbound": ["*"]
+        },
+        {
+            "service": "org.webosports.app.progress-*",
+            "outbound": ["*"]
+        }
+    ]
+}
